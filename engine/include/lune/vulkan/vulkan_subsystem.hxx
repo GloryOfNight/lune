@@ -20,6 +20,7 @@ namespace lune
 	{
 		uint32 viewId{};
 		uint32 imageIndex{};
+		uint32 frameIndex{};
 		vk::CommandBuffer copyCommandBuffer{};
 		vk::CommandBuffer renderCommandBuffer{};
 	};
@@ -32,11 +33,9 @@ namespace lune
 
 		static void createDevice(VulkanContext& context);
 
-		static void createQueues(VulkanContext& context);
-
-		static void createGraphicsCommandPool(VulkanContext& context);
-
 		static void createTransferCommandPool(VulkanContext& context);
+
+		static void createQueues(VulkanContext& context);
 
 		static void createRenderPass(VulkanContext& context);
 

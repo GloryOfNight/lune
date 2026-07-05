@@ -37,12 +37,11 @@ namespace lune
 		vk::Queue graphicsQueue{};
 		vk::Queue transferQueue{};
 
+		vk::CommandPool transferCommandPool{};
+
 		uint32 graphicsQueueIndex{};
 		uint32 transferQueueIndex{};
 		std::vector<uint32> queueFamilyIndices{};
-
-		std::array<vk::CommandPool, vulkan::maxFramesInFlight> graphicsCommandPools{};
-		std::array<vk::CommandPool, vulkan::maxFramesInFlight> transferCommandPools{};
 
 		vk::RenderPass renderPass{};
 

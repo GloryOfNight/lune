@@ -1,3 +1,4 @@
+#include "SDL3/SDL.h"
 #include "lune/core/assets.hxx"
 #include "lune/core/engine.hxx"
 #include "lune/core/gltf.hxx"
@@ -38,7 +39,7 @@ public:
 			{
 				lnm::vec3 e = lnm::eulerAngles(transformComp->mOrientation);
 				auto q = transformComp->mOrientation;
-				ImGui::Begin("camera");
+				ImGui::Begin("entity");
 				ImGui::SliderFloat4("quat", &transformComp->mOrientation.x, -1.f, 1.f);
 				ImGui::InputFloat3("euler", &e.x);
 				ImGui::End();

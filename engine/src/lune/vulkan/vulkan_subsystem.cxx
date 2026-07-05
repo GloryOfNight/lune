@@ -58,14 +58,6 @@ lune::VulkanSubsystem::~VulkanSubsystem()
 
 	getVulkanDeleteQueue().cleanup();
 
-	for (uint32 i = 0; i < vulkan::maxFramesInFlight; ++i)
-		if (getVulkanContext().graphicsCommandPools[i])
-			getVulkanContext().device.destroyCommandPool(getVulkanContext().graphicsCommandPools[i]);
-
-	for (uint32 i = 0; i < vulkan::maxFramesInFlight; ++i)
-		if (getVulkanContext().transferCommandPools[i])
-			getVulkanContext().device.destroyCommandPool(getVulkanContext().transferCommandPools[i]);
-
 	if (getVulkanContext().renderPass)
 		getVulkanContext().device.destroyRenderPass(getVulkanContext().renderPass);
 
@@ -104,35 +96,36 @@ void lune::VulkanSubsystem::initialize()
 	std::vector<const char*> instanceExtensions(instanceExtensionsSdl, instanceExtensionsSdl + instanceExtensionsCount);
 	std::vector<const char*> instanceLayers = {};
 
-	vulkan::createInstance(applicationInfo, instanceExtensions, instanceLayers, getVulkanContext());
+	auto& context = getVulkanContext();
+
+	vulkan::createInstance(applicationInfo, instanceExtensions, instanceLayers, context);
 
 	vulkan::loadVulkanDynamicFunctions();
 
-	vulkan::findPhysicalDevice(getVulkanContext());
+	vulkan::findPhysicalDevice(context);
 
-	if (nullptr == getVulkanContext().physicalDevice)
+	if (nullptr == context.physicalDevice)
 	{
 		LN_LOG(Fatal, Vulkan, "Failed to find suitable device for Vulkan");
 		return;
 	}
 
 	getVulkanConfig().colorFormat = vk::Format::eB8G8R8A8Unorm;
-	getVulkanConfig().depthFormat = findSupportedDepthFormat(getVulkanContext().physicalDevice);
+	getVulkanConfig().depthFormat = findSupportedDepthFormat(context.physicalDevice);
 	getVulkanConfig().sampleCount = vk::SampleCountFlagBits::e8;
 
-	const auto mPhysicalDeviceProperies = getVulkanContext().physicalDevice.getProperties();
+	const auto mPhysicalDeviceProperies = context.physicalDevice.getProperties();
 
 	const uint32 deviceApiVersion = mPhysicalDeviceProperies.apiVersion;
 	LN_LOG(Info, Vulkan, "Selected device:", mPhysicalDeviceProperies.deviceName.data(), mPhysicalDeviceProperies.deviceID);
 	LN_LOG(Info, Vulkan, "	GPU: {0} (id: {1})", mPhysicalDeviceProperies.deviceName.data(), mPhysicalDeviceProperies.deviceID);
 	LN_LOG(Info, Vulkan, "	API: {0}.{1}.{2}", VK_VERSION_MAJOR(deviceApiVersion), VK_VERSION_MINOR(deviceApiVersion), VK_VERSION_PATCH(deviceApiVersion))
 
-	vulkan::createDevice(getVulkanContext());
-	vulkan::createRenderPass(getVulkanContext());
-	vulkan::createQueues(getVulkanContext());
-	vulkan::createGraphicsCommandPool(getVulkanContext());
-	vulkan::createTransferCommandPool(getVulkanContext());
-	vulkan::createVmaAllocator(getVulkanContext());
+	vulkan::createDevice(context);
+	vulkan::createTransferCommandPool(context);
+	vulkan::createRenderPass(context);
+	vulkan::createQueues(context);
+	vulkan::createVmaAllocator(context);
 
 	loadDefaultAssets();
 }
@@ -291,8 +284,9 @@ lune::FrameInfo lune::VulkanSubsystem::getFrameInfo()
 		FrameInfo info{};
 		info.viewId = mCurrentFrameViewId;
 		info.imageIndex = view->getImageIndex();
-		info.copyCommandBuffer = view->getCurrentImageCopyCmdBuffer();
-		info.renderCommandBuffer = view->getCurrentImageCmdBuffer();
+		info.frameIndex = view->getCurrentFrame();
+		info.copyCommandBuffer = view->getCurrentFrameCopyCmdBuffer();
+		info.renderCommandBuffer = view->getCurrentFrameCmdBuffer();
 
 		return std::move(info);
 	}
@@ -591,6 +585,14 @@ void lune::vulkan::createDevice(VulkanContext& context)
 	context.device = context.physicalDevice.createDevice(deviceCreateInfo);
 }
 
+void lune::vulkan::createTransferCommandPool(VulkanContext& context)
+{
+	const vk::CommandPoolCreateInfo transferCreateInfo = vk::CommandPoolCreateInfo()
+															 .setFlags(vk::CommandPoolCreateFlagBits::eResetCommandBuffer | vk::CommandPoolCreateFlagBits::eTransient)
+															 .setQueueFamilyIndex(context.transferQueueIndex);
+	context.transferCommandPool = context.device.createCommandPool(transferCreateInfo);
+}
+
 void lune::vulkan::createQueues(VulkanContext& context)
 {
 	const auto queueFamilyProperties = context.physicalDevice.getQueueFamilyProperties();
@@ -615,28 +617,6 @@ void lune::vulkan::createQueues(VulkanContext& context)
 	context.transferQueue = context.device.getQueue(context.transferQueueIndex, 0);
 }
 
-void lune::vulkan::createGraphicsCommandPool(VulkanContext& context)
-{
-	for (uint32 i = 0; i < maxFramesInFlight; i++)
-	{
-		const vk::CommandPoolCreateInfo graphicsCreateInfo = vk::CommandPoolCreateInfo()
-																 .setFlags(vk::CommandPoolCreateFlagBits::eResetCommandBuffer)
-																 .setQueueFamilyIndex(context.graphicsQueueIndex);
-		context.graphicsCommandPools[i] = context.device.createCommandPool(graphicsCreateInfo);
-	}
-}
-
-void lune::vulkan::createTransferCommandPool(VulkanContext& context)
-{
-	for (uint32 i = 0; i < maxFramesInFlight; i++)
-	{
-		const vk::CommandPoolCreateInfo transferCreateInfo = vk::CommandPoolCreateInfo()
-																 .setFlags(vk::CommandPoolCreateFlagBits::eResetCommandBuffer)
-																 .setQueueFamilyIndex(context.transferQueueIndex);
-		context.transferCommandPools[i] = context.device.createCommandPool(transferCreateInfo);
-	}
-}
-
 void lune::vulkan::createRenderPass(VulkanContext& context)
 {
 	const bool msaaEnabled = getVulkanConfig().sampleCount != vk::SampleCountFlagBits::e1;
@@ -653,7 +633,7 @@ void lune::vulkan::createRenderPass(VulkanContext& context)
 		.setStoreOp(msaaEnabled ? vk::AttachmentStoreOp::eDontCare : vk::AttachmentStoreOp::eStore)
 		.setStencilLoadOp(vk::AttachmentLoadOp::eDontCare)
 		.setStencilStoreOp(vk::AttachmentStoreOp::eDontCare)
-		.setInitialLayout(vk::ImageLayout::eUndefined)
+		.setFinalLayout(vk::ImageLayout::eUndefined)
 		.setFinalLayout(msaaEnabled ? vk::ImageLayout::eColorAttachmentOptimal : vk::ImageLayout::ePresentSrcKHR);
 	attachmentReferences.push_back(vk::AttachmentReference(0, vk::ImageLayout::eColorAttachmentOptimal));
 

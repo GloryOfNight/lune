@@ -73,7 +73,7 @@ void lune::vulkan::Buffer::copyTransfer(const void* data, size_t offset, size_t 
 
 	const vk::CommandBufferAllocateInfo commandBufferAllocateInfo =
 		vk::CommandBufferAllocateInfo()
-			.setCommandPool(getVulkanContext().transferCommandPools[0])
+			.setCommandPool(getVulkanContext().transferCommandPool)
 			.setLevel(vk::CommandBufferLevel::ePrimary)
 			.setCommandBufferCount(1);
 
@@ -94,13 +94,12 @@ void lune::vulkan::Buffer::copyTransfer(const void* data, size_t offset, size_t 
 
 	commandBuffer.end();
 
-	const vk::Fence transferFence = getVulkanContext().device.createFence(vk::FenceCreateInfo());
 	const vk::SubmitInfo submitInfo =
 		vk::SubmitInfo()
 			.setCommandBufferCount(1)
 			.setPCommandBuffers(&commandBuffer);
 
-	getVulkanContext().transferQueue.submit(submitInfo, transferFence);
-	[[maybe_unused]] vk::Result waitRes = getVulkanContext().device.waitForFences(transferFence, true, UINT64_MAX);
-	getVulkanContext().device.destroyFence(transferFence);
+	getVulkanContext().transferQueue.submit(submitInfo);
+	getVulkanContext().transferQueue.waitIdle();
+	getVulkanContext().device.freeCommandBuffers(getVulkanContext().transferCommandPool, commandBuffer);
 }

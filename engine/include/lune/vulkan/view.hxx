@@ -40,8 +40,12 @@ namespace lune::vulkan
 		SDL_Window* getWindow() const { return mWindow; }
 		ImGui_ImplVulkanH_Window* getImGuiWindow() { return mImGuiWindow; }
 
-		vk::CommandBuffer getCurrentImageCmdBuffer() const { return mImageCommandBuffers[mCurrentFrame]; }
-		vk::CommandBuffer getCurrentImageCopyCmdBuffer() const { return mCopyCommandBuffers[mCurrentFrame]; }
+		uint32 getCurrentFrame() const { return mCurrentFrame; }
+
+		vk::CommandPool getCurrentFrameCopyCmdPool() const { return mTransferCommandPools[mCurrentFrame]; }
+
+		vk::CommandBuffer getCurrentFrameCmdBuffer() const { return mImageCommandBuffers[mCurrentFrame]; }
+		vk::CommandBuffer getCurrentFrameCopyCmdBuffer() const { return mCopyCommandBuffers[mCurrentFrame]; }
 
 		void updateViewSize();
 
@@ -57,6 +61,10 @@ namespace lune::vulkan
 		void cleanupSwapchain(vk::SwapchainKHR swapchain);
 
 		void createImageViews();
+
+		void createCommandPools();
+
+		void createCommandBuffers();
 
 		void createFramebuffers();
 
@@ -75,6 +83,9 @@ namespace lune::vulkan
 
 		uint32 mImageIndex{};
 		uint32 mCurrentFrame{};
+
+		std::array<vk::CommandPool, vulkan::maxFramesInFlight> mGraphicsCommandPools{};
+		std::array<vk::CommandPool, vulkan::maxFramesInFlight> mTransferCommandPools{};
 
 		std::array<vk::CommandBuffer, maxFramesInFlight> mImageCommandBuffers{};
 		std::array<vk::CommandBuffer, maxFramesInFlight> mCopyCommandBuffers{};

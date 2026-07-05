@@ -79,7 +79,7 @@ void lune::vulkan::DepthImage::transitionImageLayout(vk::ImageLayout oldLayout, 
 		vk::CommandBufferAllocateInfo()
 			.setLevel(vk::CommandBufferLevel::ePrimary)
 			.setCommandBufferCount(1)
-			.setCommandPool(getVulkanContext().transferCommandPools[0]);
+			.setCommandPool(mOwner->getCurrentFrameCopyCmdPool());
 
 	vk::CommandBuffer commandBuffer = getVulkanContext().device.allocateCommandBuffers(commandBufferAllocateInfo)[0];
 

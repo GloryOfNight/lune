@@ -89,6 +89,12 @@ lune::vulkan::View::~View()
 	getVulkanDeleteQueue().push(cleanSurfaceLam);
 	getVulkanDeleteQueue().push(cleanOtherLam);
 
+	for (auto pool : mGraphicsCommandPools)
+		getVulkanContext().device.destroyCommandPool(pool);
+
+	for (auto pool : mTransferCommandPools)
+		getVulkanContext().device.destroyCommandPool(pool);
+
 	mMsaaImage.reset();
 	mDepthImage.reset();
 }
@@ -114,30 +120,13 @@ void lune::vulkan::View::init()
 	createSwapchain();
 	createImageViews();
 
+	createCommandPools();
+	createCommandBuffers();
+
 	mDepthImage = DepthImage::create(this);
 
 	if (getVulkanConfig().sampleCount != vk::SampleCountFlagBits::e1)
 		mMsaaImage = MsaaImage::create(this);
-
-	for (uint32 i = 0; i < maxFramesInFlight; ++i)
-	{
-		const vk::CommandBufferAllocateInfo commandBufferAllocateInfo =
-			vk::CommandBufferAllocateInfo()
-				.setLevel(vk::CommandBufferLevel::ePrimary)
-				.setCommandBufferCount(1)
-				.setCommandPool(getVulkanContext().transferCommandPools[i]);
-		mCopyCommandBuffers[i] = getVulkanContext().device.allocateCommandBuffers(commandBufferAllocateInfo)[0];
-	}
-
-	for (uint32 i = 0; i < maxFramesInFlight; ++i)
-	{
-		const vk::CommandBufferAllocateInfo commandBufferAllocateInfo =
-			vk::CommandBufferAllocateInfo()
-				.setLevel(vk::CommandBufferLevel::ePrimary)
-				.setCommandBufferCount(1)
-				.setCommandPool(getVulkanContext().graphicsCommandPools[i]);
-		mImageCommandBuffers[i] = getVulkanContext().device.allocateCommandBuffers(commandBufferAllocateInfo)[0];
-	}
 
 	createFramebuffers();
 	createFences();
@@ -158,6 +147,9 @@ void lune::vulkan::View::recreateSwapchain()
 
 	createSwapchain();
 	createImageViews();
+
+	createCommandPools();
+	createCommandBuffers();
 
 	if (mDepthImage)
 		mDepthImage = DepthImage::create(this);
@@ -222,8 +214,8 @@ bool lune::vulkan::View::beginNextFrame()
 
 	getVulkanContext().device.resetFences(waitFences);
 
-	getVulkanContext().device.resetCommandPool(getVulkanContext().transferCommandPools[mCurrentFrame]);
-	getVulkanContext().device.resetCommandPool(getVulkanContext().graphicsCommandPools[mCurrentFrame]);
+	getVulkanContext().device.resetCommandPool(mTransferCommandPools[mCurrentFrame]);
+	getVulkanContext().device.resetCommandPool(mGraphicsCommandPools[mCurrentFrame]);
 
 	ImGui::SetCurrentContext(mImGuiContext);
 	ImGui_ImplVulkan_NewFrame();
@@ -409,6 +401,49 @@ void lune::vulkan::View::createImageViews()
 				.setSubresourceRange(imageSubresourceRange);
 
 		mSwapchainImageViews[i] = getVulkanContext().device.createImageView(imageViewCreateInfo);
+	}
+}
+
+void lune::vulkan::View::createCommandPools()
+{
+	auto& context = getVulkanContext();
+	for (uint32 i = 0; i < maxFramesInFlight; i++)
+	{
+		const vk::CommandPoolCreateInfo graphicsCreateInfo = vk::CommandPoolCreateInfo()
+																 .setFlags(vk::CommandPoolCreateFlagBits::eResetCommandBuffer)
+																 .setQueueFamilyIndex(context.graphicsQueueIndex);
+		mGraphicsCommandPools[i] = context.device.createCommandPool(graphicsCreateInfo);
+	}
+
+	for (uint32 i = 0; i < maxFramesInFlight; i++)
+	{
+		const vk::CommandPoolCreateInfo transferCreateInfo = vk::CommandPoolCreateInfo()
+																 .setFlags(vk::CommandPoolCreateFlagBits::eResetCommandBuffer | vk::CommandPoolCreateFlagBits::eTransient)
+																 .setQueueFamilyIndex(context.transferQueueIndex);
+		mTransferCommandPools[i] = context.device.createCommandPool(transferCreateInfo);
+	}
+}
+
+void lune::vulkan::View::createCommandBuffers()
+{
+	for (uint32 i = 0; i < maxFramesInFlight; ++i)
+	{
+		const vk::CommandBufferAllocateInfo commandBufferAllocateInfo =
+			vk::CommandBufferAllocateInfo()
+				.setLevel(vk::CommandBufferLevel::ePrimary)
+				.setCommandBufferCount(1)
+				.setCommandPool(mTransferCommandPools[i]);
+		mCopyCommandBuffers[i] = getVulkanContext().device.allocateCommandBuffers(commandBufferAllocateInfo)[0];
+	}
+
+	for (uint32 i = 0; i < maxFramesInFlight; ++i)
+	{
+		const vk::CommandBufferAllocateInfo commandBufferAllocateInfo =
+			vk::CommandBufferAllocateInfo()
+				.setLevel(vk::CommandBufferLevel::ePrimary)
+				.setCommandBufferCount(1)
+				.setCommandPool(mGraphicsCommandPools[i]);
+		mImageCommandBuffers[i] = getVulkanContext().device.allocateCommandBuffers(commandBufferAllocateInfo)[0];
 	}
 }
 
