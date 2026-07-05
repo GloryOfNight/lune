@@ -91,36 +91,24 @@ void lune::Engine::run()
 {
 	LN_LOG(Info, Engine, "Starting main loop");
 
-	constexpr int32 frameTimeMs = 1000 / 5000;
-
-	uint64 nowTicks = SDL_GetTicks();
-	uint64 nextTick = nowTicks;
-	uint64 prevTick = nowTicks;
+	uint64 lastTime = SDL_GetTicks();
 
 	mRunning = true;
 	while (mRunning)
 	{
-		uint32_t nowTicks = SDL_GetTicks();
-		if (nextTick > nowTicks)
-		{
-			SDL_Delay(nextTick - nowTicks);
-		}
-		nowTicks = SDL_GetTicks();
+		uint64_t currentTime = SDL_GetTicks();
 
-		const uint64 elapsedMs = nowTicks - prevTick;
-		double deltaSeconds = elapsedMs / 1000.f;
-		if (deltaSeconds > 0.1666)
-			deltaSeconds = 0.1666;
+		const double frameTime = (currentTime - lastTime) / 1000.0;
+		lastTime = currentTime;
 
-		prevTick = nowTicks;
-		nextTick += frameTimeMs;
+		const double deltaTime = std::min(frameTime, 0.1666);
 
 		findSubsystem<EventSubsystem>()->processEvents();
-		findSubsystem<TimerSubsystem>()->tick(deltaSeconds);
+		findSubsystem<TimerSubsystem>()->tick(deltaTime);
 
 		for (auto& [sId, s] : mScenes)
 		{
-			s->update(deltaSeconds);
+			s->update(deltaTime);
 		}
 
 		auto vkSubsystem = findSubsystem<VulkanSubsystem>();
@@ -139,6 +127,14 @@ void lune::Engine::run()
 
 				vkSubsystem->sumbitFrame();
 			}
+		}
+
+		const uint64 frameTimeLimitMs = 5;
+		const uint64 frameEnd = SDL_GetTicks();
+		const uint64 frameDuration = frameEnd - currentTime;
+		if (frameDuration < frameTimeLimitMs)
+		{
+			SDL_Delay(frameTimeLimitMs - frameDuration);
 		}
 	}
 }
