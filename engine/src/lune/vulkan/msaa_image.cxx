@@ -1,11 +1,12 @@
 #include "lune/vulkan/msaa_image.hxx"
 
+#include "lune/vulkan/view.hxx"
 #include "lune/vulkan/vulkan_subsystem.hxx"
 
-lune::vulkan::UniqueMsaaImage lune::vulkan::MsaaImage::create(vk::Extent2D extent)
+lune::vulkan::UniqueMsaaImage lune::vulkan::MsaaImage::create(View* owner)
 {
 	auto newMsaaImage = std::make_unique<MsaaImage>();
-	newMsaaImage->init(extent);
+	newMsaaImage->init(owner);
 	return std::move(newMsaaImage);
 }
 
@@ -25,12 +26,13 @@ lune::vulkan::MsaaImage::~MsaaImage()
 	getVulkanDeleteQueue().push(cleanImageAlloc);
 }
 
-void lune::vulkan::MsaaImage::init(vk::Extent2D extent)
+void lune::vulkan::MsaaImage::init(View* owner)
 {
+	mOwner = owner;
 	mFormat = getVulkanConfig().colorFormat;
 	mSampleCount = getVulkanConfig().sampleCount;
 
-	createImage(extent);
+	createImage(mOwner->getCurrentExtent());
 	createImageView();
 }
 

@@ -14,17 +14,19 @@ namespace lune::vulkan
 		MsaaImage(MsaaImage&&) = default;
 		~MsaaImage();
 
-		static UniqueMsaaImage create(vk::Extent2D extent);
+		static UniqueMsaaImage create(class View* owner);
 
 		vk::Format getFormat() const { return mFormat; }
 		vk::Image getImage() const { return mImage; }
 		vk::ImageView getImageView() const { return mImageView; }
 
 	private:
-		void init(vk::Extent2D extent);
+		void init(class View* owner);
 
 		void createImage(vk::Extent2D extent);
 		void createImageView();
+
+		class View* mOwner{};
 
 		vk::Format mFormat{};
 		vk::SampleCountFlagBits mSampleCount{vk::SampleCountFlagBits::e1};

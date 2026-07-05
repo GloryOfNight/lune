@@ -50,6 +50,8 @@ lune::vulkan::View::View(SDL_Window* window, vk::SurfaceKHR surface)
 
 lune::vulkan::View::~View()
 {
+	getVulkanContext().device.waitIdle();
+
 	SDL_DestroyWindow(mWindow);
 
 	shutdownImGui();
@@ -112,10 +114,10 @@ void lune::vulkan::View::init()
 	createSwapchain();
 	createImageViews();
 
-	mDepthImage = DepthImage::create(getCurrentExtent());
+	mDepthImage = DepthImage::create(this);
 
 	if (getVulkanConfig().sampleCount != vk::SampleCountFlagBits::e1)
-		mMsaaImage = MsaaImage::create(getCurrentExtent());
+		mMsaaImage = MsaaImage::create(this);
 
 	for (uint32 i = 0; i < maxFramesInFlight; ++i)
 	{
@@ -152,14 +154,16 @@ void lune::vulkan::View::recreateSwapchain()
 
 	LN_LOG(Info, Vulkan::View, "Recreating swapchain with new extent w: {}, h:{}", mCurrentExtent.width, mCurrentExtent.height);
 
+	getVulkanContext().device.waitIdle();
+
 	createSwapchain();
 	createImageViews();
 
 	if (mDepthImage)
-		mDepthImage = DepthImage::create(getCurrentExtent());
+		mDepthImage = DepthImage::create(this);
 
 	if (mMsaaImage)
-		mMsaaImage = MsaaImage::create(getCurrentExtent());
+		mMsaaImage = MsaaImage::create(this);
 
 	createFramebuffers();
 

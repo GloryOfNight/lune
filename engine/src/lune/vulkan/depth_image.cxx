@@ -19,19 +19,20 @@ lune::vulkan::DepthImage::~DepthImage()
 	getVulkanDeleteQueue().push(cleanImageAlloc);
 }
 
-lune::vulkan::UniqueDepthImage lune::vulkan::DepthImage::create(vk::Extent2D extent)
+lune::vulkan::UniqueDepthImage lune::vulkan::DepthImage::create(View* owner)
 {
 	auto newDepthImage = std::make_unique<DepthImage>();
-	newDepthImage->init(extent);
+	newDepthImage->init(owner);
 	return std::move(newDepthImage);
 }
 
-void lune::vulkan::DepthImage::init(vk::Extent2D extent)
+void lune::vulkan::DepthImage::init(View* owner)
 {
+	mOwner = owner;
 	mFormat = getVulkanConfig().depthFormat;
 	mSampleCount = getVulkanConfig().sampleCount;
 
-	createImage(extent);
+	createImage(mOwner->getCurrentExtent());
 	createImageView();
 
 	transitionImageLayout(vk::ImageLayout::eUndefined, vk::ImageLayout::eDepthStencilAttachmentOptimal);

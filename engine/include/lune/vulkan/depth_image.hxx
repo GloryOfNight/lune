@@ -17,18 +17,20 @@ namespace lune::vulkan
 		DepthImage(DepthImage&&) = default;
 		~DepthImage();
 
-		static UniqueDepthImage create(vk::Extent2D extent);
+		static UniqueDepthImage create(class View* owner);
 
 		vk::Format getFormat() const { return mFormat; }
 		vk::Image getImage() const { return mImage; }
 		vk::ImageView getImageView() const { return mImageView; }
 
 	private:
-		void init(vk::Extent2D extent);
+		void init(class View* owner);
 
 		void createImage(vk::Extent2D extent);
 		void createImageView();
 		void transitionImageLayout(vk::ImageLayout oldLayout, vk::ImageLayout newLayout);
+
+		class View* mOwner{};
 
 		vk::Format mFormat{vk::Format::eD32Sfloat};
 		vk::SampleCountFlagBits mSampleCount{vk::SampleCountFlagBits::e1};
