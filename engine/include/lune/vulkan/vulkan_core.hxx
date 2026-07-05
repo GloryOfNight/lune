@@ -15,6 +15,8 @@ namespace lune
 {
 	namespace vulkan
 	{
+		constexpr uint32 maxFramesInFlight = 3;
+
 		using SharedMaterial = std::shared_ptr<class Material>;
 		using SharedGraphicsPipeline = std::shared_ptr<class GraphicsPipeline>;
 		using SharedShader = std::shared_ptr<class Shader>;
@@ -39,8 +41,8 @@ namespace lune
 		uint32 transferQueueIndex{};
 		std::vector<uint32> queueFamilyIndices{};
 
-		vk::CommandPool graphicsCommandPool{};
-		vk::CommandPool transferCommandPool{};
+		std::array<vk::CommandPool, vulkan::maxFramesInFlight> graphicsCommandPools{};
+		std::array<vk::CommandPool, vulkan::maxFramesInFlight> transferCommandPools{};
 
 		vk::RenderPass renderPass{};
 

@@ -130,7 +130,7 @@ void lune::vulkan::TextureImage::copyPixelsToImage(std::span<const SDL_Surface*>
 
 	const vk::CommandBufferAllocateInfo commandBufferAllocateInfo =
 		vk::CommandBufferAllocateInfo()
-			.setCommandPool(getVulkanContext().transferCommandPool)
+			.setCommandPool(getVulkanContext().transferCommandPools[0])
 			.setLevel(vk::CommandBufferLevel::ePrimary)
 			.setCommandBufferCount(1);
 

@@ -70,10 +70,12 @@ lune::vulkan::View::~View()
 		return true;
 	};
 
-	const auto cleanOtherLam = [semaphore1 = mSemaphoreImageAvailable, semaphore2 = mSemaphoreCopyComplete, semaphores3 = mSemaphoresRenderFinished, fences = mSubmitQueueFences]() -> bool
+	const auto cleanOtherLam = [semaphores1 = mImageAvailableSemaphores, semaphores2 = mCopyCompleteSemaphores, semaphores3 = mRenderFinishedSemaphores, fences = mInFlightFences]() -> bool
 	{
-		getVulkanContext().device.destroySemaphore(semaphore1);
-		getVulkanContext().device.destroySemaphore(semaphore2);
+		for (auto semaphore : semaphores1)
+			getVulkanContext().device.destroySemaphore(semaphore);
+		for (auto semaphore : semaphores2)
+			getVulkanContext().device.destroySemaphore(semaphore);
 		for (auto semaphore : semaphores3)
 			getVulkanContext().device.destroySemaphore(semaphore);
 		for (auto fence : fences)
@@ -114,6 +116,26 @@ void lune::vulkan::View::init()
 
 	if (getVulkanConfig().sampleCount != vk::SampleCountFlagBits::e1)
 		mMsaaImage = MsaaImage::create(getCurrentExtent());
+
+	for (uint32 i = 0; i < maxFramesInFlight; ++i)
+	{
+		const vk::CommandBufferAllocateInfo commandBufferAllocateInfo =
+			vk::CommandBufferAllocateInfo()
+				.setLevel(vk::CommandBufferLevel::ePrimary)
+				.setCommandBufferCount(1)
+				.setCommandPool(getVulkanContext().transferCommandPools[i]);
+		mCopyCommandBuffers[i] = getVulkanContext().device.allocateCommandBuffers(commandBufferAllocateInfo)[0];
+	}
+
+	for (uint32 i = 0; i < maxFramesInFlight; ++i)
+	{
+		const vk::CommandBufferAllocateInfo commandBufferAllocateInfo =
+			vk::CommandBufferAllocateInfo()
+				.setLevel(vk::CommandBufferLevel::ePrimary)
+				.setCommandBufferCount(1)
+				.setCommandPool(getVulkanContext().graphicsCommandPools[i]);
+		mImageCommandBuffers[i] = getVulkanContext().device.allocateCommandBuffers(commandBufferAllocateInfo)[0];
+	}
 
 	createFramebuffers();
 	createFences();
@@ -172,37 +194,43 @@ bool lune::vulkan::View::updateExtent()
 
 bool lune::vulkan::View::beginNextFrame()
 {
-	if (!acquireNextImageIndex())
+	const std::array<vk::Fence, 1> waitFences = {mInFlightFences[mCurrentFrame]};
+	auto waitResult = getVulkanContext().device.waitForFences(waitFences, VK_TRUE, UINT64_MAX);
+
+	constexpr uint64 timeout = std::chrono::nanoseconds(std::chrono::milliseconds(1)).count();
+	const VkResult aquireRes = vkAcquireNextImageKHR(
+		getVulkanContext().device,
+		mSwapchain,
+		timeout,
+		mImageAvailableSemaphores[mCurrentFrame],
+		VK_NULL_HANDLE,
+		&mImageIndex);
+
+	if (aquireRes == VK_ERROR_OUT_OF_DATE_KHR)
+	{
+		recreateSwapchain();
 		return false;
+	}
+	else if (aquireRes != VK_SUCCESS && aquireRes != VK_SUBOPTIMAL_KHR)
+	{
+		return false;
+	}
+
+	getVulkanContext().device.resetFences(waitFences);
+
+	getVulkanContext().device.resetCommandPool(getVulkanContext().transferCommandPools[mCurrentFrame]);
+	getVulkanContext().device.resetCommandPool(getVulkanContext().graphicsCommandPools[mCurrentFrame]);
 
 	ImGui::SetCurrentContext(mImGuiContext);
 	ImGui_ImplVulkan_NewFrame();
 	ImGui_ImplSDL3_NewFrame();
 	ImGui::NewFrame();
 
-	{
-		const vk::CommandBufferAllocateInfo commandBufferAllocateInfo =
-			vk::CommandBufferAllocateInfo()
-				.setLevel(vk::CommandBufferLevel::ePrimary)
-				.setCommandBufferCount(1)
-				.setCommandPool(getVulkanContext().transferCommandPool);
-		mCopyCommandBuffer = getVulkanContext().device.allocateCommandBuffers(commandBufferAllocateInfo)[0];
-	}
-	{
-		const vk::CommandBufferAllocateInfo commandBufferAllocateInfo =
-			vk::CommandBufferAllocateInfo()
-				.setLevel(vk::CommandBufferLevel::ePrimary)
-				.setCommandBufferCount(1)
-				.setCommandPool(getVulkanContext().graphicsCommandPool);
-		mImageCommandBuffer = getVulkanContext().device.allocateCommandBuffers(commandBufferAllocateInfo)[0];
-	}
+	const vk::CommandBufferBeginInfo commandBufferBeginInfo = vk::CommandBufferBeginInfo()
+																  .setFlags(vk::CommandBufferUsageFlagBits::eOneTimeSubmit);
 
-	const vk::CommandBufferBeginInfo commandBufferBeginInfo =
-		vk::CommandBufferBeginInfo()
-			.setFlags(vk::CommandBufferUsageFlagBits::eOneTimeSubmit);
-
-	mCopyCommandBuffer.begin(commandBufferBeginInfo);
-	mImageCommandBuffer.begin(commandBufferBeginInfo);
+	mCopyCommandBuffers[mCurrentFrame].begin(commandBufferBeginInfo);
+	mImageCommandBuffers[mCurrentFrame].begin(commandBufferBeginInfo);
 
 	return true;
 }
@@ -220,10 +248,10 @@ void lune::vulkan::View::beginRenderPass()
 			.setRenderArea(vk::Rect2D(vk::Offset2D(0, 0), mCurrentExtent))
 			.setClearValues(clearValues);
 
-	mImageCommandBuffer.beginRenderPass(renderPassBeginInfo, vk::SubpassContents::eInline);
+	mImageCommandBuffers[mCurrentFrame].beginRenderPass(renderPassBeginInfo, vk::SubpassContents::eInline);
 
-	mImageCommandBuffer.setViewport(0, vk::Viewport(0.f, 0.f, static_cast<float>(mCurrentExtent.width), static_cast<float>(mCurrentExtent.height), 0.f, 1.f));
-	mImageCommandBuffer.setScissor(0, vk::Rect2D(vk::Offset2D(0, 0), mCurrentExtent));
+	mImageCommandBuffers[mCurrentFrame].setViewport(0, vk::Viewport(0.f, 0.f, static_cast<float>(mCurrentExtent.width), static_cast<float>(mCurrentExtent.height), 0.f, 1.f));
+	mImageCommandBuffers[mCurrentFrame].setScissor(0, vk::Rect2D(vk::Offset2D(0, 0), mCurrentExtent));
 }
 
 void lune::vulkan::View::sumbit()
@@ -232,33 +260,35 @@ void lune::vulkan::View::sumbit()
 	ImGui::Render();
 	ImGui::EndFrame();
 
-	{ // submit copy command buffer
-		mCopyCommandBuffer.end();
-		const std::array<vk::Semaphore, 1> submitWaitSemaphores = {mSemaphoreImageAvailable};
-		const std::array<vk::Semaphore, 1> submitSignalSemaphores = {mSemaphoreCopyComplete};
-		const std::array<vk::PipelineStageFlags, 1> submitWaitDstStages = {vk::PipelineStageFlagBits::eTopOfPipe};
-		const std::array<vk::CommandBuffer, 1> submitCommandBuffers = {mCopyCommandBuffer};
+	{
+		mCopyCommandBuffers[mCurrentFrame].end();
+
+		const std::array<vk::Semaphore, 1> submitSignalSemaphores = {mCopyCompleteSemaphores[mCurrentFrame]};
+		const std::array<vk::CommandBuffer, 1> submitCommandBuffers = {mCopyCommandBuffers[mCurrentFrame]};
+
 		const vk::SubmitInfo submitInfo =
 			vk::SubmitInfo()
-				.setWaitSemaphores(submitWaitSemaphores)
 				.setSignalSemaphores(submitSignalSemaphores)
-				.setWaitDstStageMask(submitWaitDstStages)
 				.setCommandBuffers(submitCommandBuffers);
 		getVulkanContext().transferQueue.submit(submitInfo);
-		mCopyCommandBuffer = nullptr;
 	}
 
 	ImGui::SetCurrentContext(mImGuiContext);
 	auto drawData = ImGui::GetDrawData();
-	ImGui_ImplVulkan_RenderDrawData(drawData, mImageCommandBuffer);
 
-	mImageCommandBuffer.endRenderPass();
-	mImageCommandBuffer.end();
+	ImGui_ImplVulkan_RenderDrawData(drawData, mImageCommandBuffers[mCurrentFrame]);
 
-	const std::array<vk::Semaphore, 1> submitWaitSemaphores = {mSemaphoreCopyComplete};
-	const std::array<vk::Semaphore, 1> submitSignalSemaphores = {mSemaphoresRenderFinished[mImageIndex]};
-	const std::array<vk::PipelineStageFlags, 1> submitWaitDstStages = {vk::PipelineStageFlagBits::eColorAttachmentOutput};
-	const std::array<vk::CommandBuffer, 1> submitCommandBuffers = {mImageCommandBuffer};
+	mImageCommandBuffers[mCurrentFrame].endRenderPass();
+	mImageCommandBuffers[mCurrentFrame].end();
+
+	const std::array<vk::Semaphore, 2> submitWaitSemaphores = {
+		mImageAvailableSemaphores[mCurrentFrame],
+		mCopyCompleteSemaphores[mCurrentFrame]};
+	const std::array<vk::PipelineStageFlags, 2> submitWaitDstStages = {
+		vk::PipelineStageFlagBits::eColorAttachmentOutput,
+		vk::PipelineStageFlagBits::eVertexInput};
+	const std::array<vk::Semaphore, 1> submitSignalSemaphores = {mRenderFinishedSemaphores[mCurrentFrame]};
+	const std::array<vk::CommandBuffer, 1> submitCommandBuffers = {mImageCommandBuffers[mCurrentFrame]};
 
 	const vk::SubmitInfo submitInfo =
 		vk::SubmitInfo()
@@ -266,19 +296,17 @@ void lune::vulkan::View::sumbit()
 			.setSignalSemaphores(submitSignalSemaphores)
 			.setWaitDstStageMask(submitWaitDstStages)
 			.setCommandBuffers(submitCommandBuffers);
-	getVulkanContext().graphicsQueue.submit(submitInfo, mSubmitQueueFences[mImageIndex]);
-	mImageCommandBuffer = nullptr;
 
-	const vk::PresentInfoKHR presentInfo =
-		vk::PresentInfoKHR()
-			.setWaitSemaphores(submitSignalSemaphores)
-			.setSwapchains({1, &mSwapchain})
-			.setImageIndices({1, &mImageIndex});
+	getVulkanContext().graphicsQueue.submit(submitInfo, mInFlightFences[mCurrentFrame]);
+
+	const vk::PresentInfoKHR presentInfo = vk::PresentInfoKHR()
+											   .setWaitSemaphores(submitSignalSemaphores)
+											   .setSwapchains({1, &mSwapchain})
+											   .setImageIndices({1, &mImageIndex});
 
 	try
 	{
 		const vk::Result presentResult = getVulkanContext().graphicsQueue.presentKHR(presentInfo);
-
 		if (vk::Result::eSuboptimalKHR == presentResult)
 		{
 			recreateSwapchain();
@@ -289,24 +317,7 @@ void lune::vulkan::View::sumbit()
 		LN_LOG(Warning, Vulkan::View, "OutOfDateKHRError");
 	}
 
-	const std::array<vk::Fence, 1> waitFences{mSubmitQueueFences[mImageIndex]};
-	const vk::Result waitFencesResult = getVulkanContext().device.waitForFences(waitFences, true, UINT32_MAX);
-	getVulkanContext().device.resetFences(waitFences);
-}
-
-bool lune::vulkan::View::acquireNextImageIndex()
-{
-	constexpr uint64 timeout = std::chrono::nanoseconds(std::chrono::milliseconds(1)).count();
-	const VkResult aquireRes = vkAcquireNextImageKHR(getVulkanContext().device, mSwapchain, timeout, mSemaphoreImageAvailable, VK_NULL_HANDLE, &mImageIndex);
-
-	if (aquireRes == VK_SUCCESS || aquireRes == VK_SUBOPTIMAL_KHR) [[likely]]
-		return true;
-
-	if (aquireRes == VK_ERROR_OUT_OF_DATE_KHR)
-	{
-		recreateSwapchain();
-	}
-	return false;
+	mCurrentFrame = (mCurrentFrame + 1) % maxFramesInFlight;
 }
 
 void lune::vulkan::View::createSwapchain()
@@ -433,20 +444,23 @@ void lune::vulkan::View::createFramebuffers()
 
 void lune::vulkan::View::createFences()
 {
-	mSubmitQueueFences.resize(getImageCount());
-	for (auto& fence : mSubmitQueueFences)
+	for (auto& fence : mInFlightFences)
 	{
-		const vk::FenceCreateInfo fenceCreateInfo{};
+		const vk::FenceCreateInfo fenceCreateInfo = vk::FenceCreateInfo()
+														.setFlags(vk::FenceCreateFlagBits::eSignaled);
+
 		fence = getVulkanContext().device.createFence(fenceCreateInfo);
 	}
 }
 
 void lune::vulkan::View::createSemaphores()
 {
-	mSemaphoreImageAvailable = getVulkanContext().device.createSemaphore(vk::SemaphoreCreateInfo());
-	mSemaphoreCopyComplete = getVulkanContext().device.createSemaphore(vk::SemaphoreCreateInfo());
-	for (uint32 i = 0; i < getImageCount(); ++i)
-		mSemaphoresRenderFinished.push_back(getVulkanContext().device.createSemaphore(vk::SemaphoreCreateInfo()));
+	for (uint32_t i = 0; i < maxFramesInFlight; ++i)
+	{
+		mImageAvailableSemaphores[i] = getVulkanContext().device.createSemaphore(vk::SemaphoreCreateInfo());
+		mRenderFinishedSemaphores[i] = getVulkanContext().device.createSemaphore(vk::SemaphoreCreateInfo());
+		mCopyCompleteSemaphores[i] = getVulkanContext().device.createSemaphore(vk::SemaphoreCreateInfo());
+	}
 }
 
 void lune::vulkan::View::createImGui()

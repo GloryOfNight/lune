@@ -58,11 +58,13 @@ lune::VulkanSubsystem::~VulkanSubsystem()
 
 	getVulkanDeleteQueue().cleanup();
 
-	if (getVulkanContext().graphicsCommandPool)
-		getVulkanContext().device.destroyCommandPool(getVulkanContext().graphicsCommandPool);
+	for (uint32 i = 0; i < vulkan::maxFramesInFlight; ++i)
+		if (getVulkanContext().graphicsCommandPools[i])
+			getVulkanContext().device.destroyCommandPool(getVulkanContext().graphicsCommandPools[i]);
 
-	if (getVulkanContext().transferCommandPool)
-		getVulkanContext().device.destroyCommandPool(getVulkanContext().transferCommandPool);
+	for (uint32 i = 0; i < vulkan::maxFramesInFlight; ++i)
+		if (getVulkanContext().transferCommandPools[i])
+			getVulkanContext().device.destroyCommandPool(getVulkanContext().transferCommandPools[i]);
 
 	if (getVulkanContext().renderPass)
 		getVulkanContext().device.destroyRenderPass(getVulkanContext().renderPass);
@@ -615,18 +617,24 @@ void lune::vulkan::createQueues(VulkanContext& context)
 
 void lune::vulkan::createGraphicsCommandPool(VulkanContext& context)
 {
-	const vk::CommandPoolCreateInfo graphicsCreateInfo = vk::CommandPoolCreateInfo()
-															 .setFlags(vk::CommandPoolCreateFlagBits::eResetCommandBuffer)
-															 .setQueueFamilyIndex(context.graphicsQueueIndex);
-	context.graphicsCommandPool = context.device.createCommandPool(graphicsCreateInfo);
+	for (uint32 i = 0; i < maxFramesInFlight; i++)
+	{
+		const vk::CommandPoolCreateInfo graphicsCreateInfo = vk::CommandPoolCreateInfo()
+																 .setFlags(vk::CommandPoolCreateFlagBits::eResetCommandBuffer)
+																 .setQueueFamilyIndex(context.graphicsQueueIndex);
+		context.graphicsCommandPools[i] = context.device.createCommandPool(graphicsCreateInfo);
+	}
 }
 
 void lune::vulkan::createTransferCommandPool(VulkanContext& context)
 {
-	const vk::CommandPoolCreateInfo transferCreateInfo = vk::CommandPoolCreateInfo()
-															 .setFlags(vk::CommandPoolCreateFlagBits::eResetCommandBuffer | vk::CommandPoolCreateFlagBits::eTransient)
-															 .setQueueFamilyIndex(context.transferQueueIndex);
-	context.transferCommandPool = context.device.createCommandPool(transferCreateInfo);
+	for (uint32 i = 0; i < maxFramesInFlight; i++)
+	{
+		const vk::CommandPoolCreateInfo transferCreateInfo = vk::CommandPoolCreateInfo()
+																 .setFlags(vk::CommandPoolCreateFlagBits::eResetCommandBuffer)
+																 .setQueueFamilyIndex(context.transferQueueIndex);
+		context.transferCommandPools[i] = context.device.createCommandPool(transferCreateInfo);
+	}
 }
 
 void lune::vulkan::createRenderPass(VulkanContext& context)

@@ -73,7 +73,7 @@ void lune::vulkan::Buffer::copyTransfer(const void* data, size_t offset, size_t 
 
 	const vk::CommandBufferAllocateInfo commandBufferAllocateInfo =
 		vk::CommandBufferAllocateInfo()
-			.setCommandPool(getVulkanContext().transferCommandPool)
+			.setCommandPool(getVulkanContext().transferCommandPools[0])
 			.setLevel(vk::CommandBufferLevel::ePrimary)
 			.setCommandBufferCount(1);
 

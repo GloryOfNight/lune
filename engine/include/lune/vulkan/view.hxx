@@ -40,8 +40,8 @@ namespace lune::vulkan
 		SDL_Window* getWindow() const { return mWindow; }
 		ImGui_ImplVulkanH_Window* getImGuiWindow() { return mImGuiWindow; }
 
-		vk::CommandBuffer getCurrentImageCmdBuffer() const { return mImageCommandBuffer; }
-		vk::CommandBuffer getCurrentImageCopyCmdBuffer() const { return mCopyCommandBuffer; }
+		vk::CommandBuffer getCurrentImageCmdBuffer() const { return mImageCommandBuffers[mCurrentFrame]; }
+		vk::CommandBuffer getCurrentImageCopyCmdBuffer() const { return mCopyCommandBuffers[mCurrentFrame]; }
 
 		void updateViewSize();
 
@@ -67,8 +67,6 @@ namespace lune::vulkan
 		void createImGui();
 		void shutdownImGui();
 
-		bool acquireNextImageIndex();
-
 		SDL_Window* mWindow{nullptr};
 
 		ImGuiContext* mImGuiContext{};
@@ -76,9 +74,10 @@ namespace lune::vulkan
 		ImGui_ImplVulkanH_Window* mImGuiWindow{};
 
 		uint32 mImageIndex{};
+		uint32 mCurrentFrame{};
 
-		vk::CommandBuffer mImageCommandBuffer{};
-		vk::CommandBuffer mCopyCommandBuffer{};
+		std::array<vk::CommandBuffer, maxFramesInFlight> mImageCommandBuffers{};
+		std::array<vk::CommandBuffer, maxFramesInFlight> mCopyCommandBuffers{};
 
 		UniqueDepthImage mDepthImage;
 
@@ -95,10 +94,12 @@ namespace lune::vulkan
 
 		std::vector<vk::Framebuffer> mFramebuffers;
 
-		std::vector<vk::Fence> mSubmitQueueFences;
+		std::array<vk::Fence, maxFramesInFlight> mInFlightFences;
 
-		vk::Semaphore mSemaphoreImageAvailable;
-		vk::Semaphore mSemaphoreCopyComplete;
-		std::vector<vk::Semaphore> mSemaphoresRenderFinished;
+		std::array<vk::Semaphore, maxFramesInFlight> mImageAvailableSemaphores;
+
+		std::array<vk::Semaphore, maxFramesInFlight> mCopyCompleteSemaphores;
+
+		std::array<vk::Semaphore, maxFramesInFlight> mRenderFinishedSemaphores;
 	};
 } // namespace lune::vulkan
