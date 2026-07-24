@@ -1,12 +1,19 @@
-project(spirv-reflect)
+set(SPIRV_REFLECT_EXECUTABLE OFF CACHE BOOL "" FORCE)
+set(SPIRV_REFLECT_STATIC_LIB ON CACHE BOOL "" FORCE)
+set(SPIRV_REFLECT_BUILD_TESTS OFF CACHE BOOL "" FORCE)
+set(SPIRV_REFLECT_EXAMPLES OFF CACHE BOOL "" FORCE)
+set(SPIRV_REFLECT_INSTALL OFF CACHE BOOL "" FORCE)
 
-# 1.3.296.0
-add_library(spirv-reflect-static STATIC "${CMAKE_CURRENT_SOURCE_DIR}/spirv_reflect.h" "${CMAKE_CURRENT_SOURCE_DIR}/spirv_reflect.c")
-set_target_properties(spirv-reflect-static PROPERTIES   C_STANDARD 17
-                                                        CXX_STANDARD 20
-                                                        CXX_STANDARD_REQUIRED ON
-                                                        EXPORT_COMPILE_COMMANDS ON
-                                                        BUILD_TYPE RelWithDebInfo
-                                                        POSITION_INDEPENDENT_CODE ON)
+set(SPIRV_REFLECT_TAG "vulkan-sdk-${Vulkan_VERSION}.0")
+message(STATUS "SPIRV-Reflect tag: ${SPIRV_REFLECT_TAG}")
 
-target_include_directories(spirv-reflect-static PUBLIC ${CMAKE_CURRENT_SOURCE_DIR})
+FetchContent_Declare(
+    spriv-reflect
+    GIT_REPOSITORY https://github.com/KhronosGroup/SPIRV-Reflect.git
+    GIT_TAG ${SPIRV_REFLECT_TAG}
+    GIT_SHALLOW TRUE
+)
+
+FetchContent_MakeAvailable(spriv-reflect)
+
+add_library(Spriv-refrect::Spriv-refrect ALIAS spirv-reflect-static)

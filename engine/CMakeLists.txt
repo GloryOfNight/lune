@@ -8,12 +8,12 @@ file(GLOB_RECURSE LUNE_SOURCE_FILES ${CMAKE_CURRENT_SOURCE_DIR}/src/lune/*.cxx)
 
 add_library(${PROJECT_NAME}-static STATIC ${LUNE_HEADER_FILES} ${LUNE_SOURCE_FILES})
 
-target_include_directories(${PROJECT_NAME}-static PUBLIC        "include")
+target_include_directories(${PROJECT_NAME}-static PUBLIC "include")
 
 # vulkan #
 find_package(Vulkan)
 find_package(VulkanMemoryAllocator CONFIG REQUIRED)
-target_link_libraries(${PROJECT_NAME}-static PUBLIC spirv-reflect-static Vulkan::Vulkan GPUOpen::VulkanMemoryAllocator)
+target_link_libraries(${PROJECT_NAME}-static PUBLIC Vulkan::Vulkan GPUOpen::VulkanMemoryAllocator)
 # vulkan end #
 
 # modules #
@@ -31,5 +31,5 @@ target_link_libraries(${PROJECT_NAME}-static PUBLIC glm::glm SDL3::SDL3 SDL3_ima
 
 # build-in thirdparty #
 add_subdirectory(thirdparty)
-target_link_libraries(${PROJECT_NAME}-static PUBLIC ImGui::ImGui EnTT::EnTT TinyGltf::TinyGltf)
+target_link_libraries(${PROJECT_NAME}-static PUBLIC ImGui::ImGui EnTT::EnTT TinyGltf::TinyGltf Spriv-refrect::Spriv-refrect)
 # build-in thirdparty end #

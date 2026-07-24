@@ -1,9 +1,10 @@
-project(lune-imgui)
+set(IMGUI_REFLECT_TAG "v1.91.6")
+message(STATUS "ImGUI tag: ${IMGUI_REFLECT_TAG}")
 
 FetchContent_Declare(
     imgui
     GIT_REPOSITORY https://github.com/ocornut/imgui.git
-    GIT_TAG v1.91.6
+    GIT_TAG ${IMGUI_REFLECT_TAG}
     GIT_SHALLOW TRUE
 )
 
