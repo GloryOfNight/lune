@@ -1,15 +1,23 @@
 project(lune-imgui)
-set(IMGUI_DIR "1.91.6")
+
+FetchContent_Declare(
+    imgui
+    GIT_REPOSITORY https://github.com/ocornut/imgui.git
+    GIT_TAG v1.91.6
+    GIT_SHALLOW TRUE
+)
+
+FetchContent_MakeAvailable(imgui)
 
 add_library(imgui-static STATIC 
-            ${IMGUI_DIR}/imgui.cpp 
-            ${IMGUI_DIR}/imgui_demo.cpp 
-            ${IMGUI_DIR}/imgui_draw.cpp 
-            ${IMGUI_DIR}/imgui_tables.cpp 
-            ${IMGUI_DIR}/imgui_widgets.cpp 
-            ${IMGUI_DIR}/backends/imgui_impl_sdl3.cpp 
-            ${IMGUI_DIR}/backends/imgui_impl_sdlrenderer3.cpp
-            ${IMGUI_DIR}/backends/imgui_impl_vulkan.cpp
+            ${imgui_SOURCE_DIR}/imgui.cpp 
+            ${imgui_SOURCE_DIR}/imgui_demo.cpp 
+            ${imgui_SOURCE_DIR}/imgui_draw.cpp 
+            ${imgui_SOURCE_DIR}/imgui_tables.cpp 
+            ${imgui_SOURCE_DIR}/imgui_widgets.cpp 
+            ${imgui_SOURCE_DIR}/backends/imgui_impl_sdl3.cpp 
+            ${imgui_SOURCE_DIR}/backends/imgui_impl_sdlrenderer3.cpp
+            ${imgui_SOURCE_DIR}/backends/imgui_impl_vulkan.cpp
 )
 
 set_target_properties(imgui-static PROPERTIES   C_STANDARD 17
@@ -19,9 +27,7 @@ set_target_properties(imgui-static PROPERTIES   C_STANDARD 17
                                                 BUILD_TYPE RelWithDebInfo
                                                 POSITION_INDEPENDENT_CODE ON)
 
-target_include_directories(imgui-static PUBLIC ${IMGUI_DIR} ${IMGUI_DIR}/backends)
+target_include_directories(imgui-static PUBLIC ${imgui_SOURCE_DIR} ${imgui_SOURCE_DIR}/backends)
 target_link_libraries(imgui-static PRIVATE SDL3::SDL3-static Vulkan::Vulkan)
 
-add_library(ImGui::ImGui-static ALIAS imgui-static)
-
-unset(IMGUI_DIR)
+add_library(ImGui::ImGui ALIAS imgui-static)
