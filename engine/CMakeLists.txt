@@ -31,5 +31,5 @@ target_link_libraries(${PROJECT_NAME}-static PUBLIC TinyGltf::TinyGltf-static gl
 
 # build-in thirdparty #
 add_subdirectory(thirdparty)
-target_link_libraries(${PROJECT_NAME}-static PUBLIC ImGui::ImGui-static)
+target_link_libraries(${PROJECT_NAME}-static PUBLIC ImGui::ImGui EnTT::EnTT)
 # build-in thirdparty end #
