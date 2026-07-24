@@ -25,11 +25,10 @@ target_link_libraries(${PROJECT_NAME}-static PUBLIC Lune::ShaderCompilerTool)
 find_package(SDL3 REQUIRED)
 find_package(SDL3_image REQUIRED)
 find_package(SDL3_ttf REQUIRED)
-find_package(glm REQUIRED)
-target_link_libraries(${PROJECT_NAME}-static PUBLIC glm::glm SDL3::SDL3 SDL3_image::SDL3_image SDL3_ttf::SDL3_ttf)
+target_link_libraries(${PROJECT_NAME}-static PUBLIC SDL3::SDL3 SDL3_image::SDL3_image SDL3_ttf::SDL3_ttf)
 # other packages end #
 
 # build-in thirdparty #
 add_subdirectory(thirdparty)
-target_link_libraries(${PROJECT_NAME}-static PUBLIC ImGui::ImGui EnTT::EnTT TinyGltf::TinyGltf Spriv-refrect::Spriv-refrect)
+target_link_libraries(${PROJECT_NAME}-static PUBLIC EnTT::EnTT GLM::GLM ImGui::ImGui Spriv-refrect::Spriv-refrect TinyGltf::TinyGltf)
 # build-in thirdparty end #
