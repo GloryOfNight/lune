@@ -30,7 +30,7 @@
 #include <memory>
 #include <span>
 #include <string>
-#include <tinygltf/tiny_gltf.h>
+#include <tiny_gltf.h>
 #include <tuple>
 
 namespace lune::gltf
