@@ -6,14 +6,9 @@
 namespace lune
 {
 	// first-person like movement
-	class MoveSystem : public SystemBase
+	class FirstPersonCameraMovementSystem : public SystemBase
 	{
 	public:
-		MoveSystem()
-		{
-			addDependecy<InputSystem>();
-		}
-
 		virtual void update(class Scene* scene, double deltaTime) override;
 	};
 } // namespace lune

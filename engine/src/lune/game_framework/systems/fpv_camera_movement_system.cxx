@@ -1,4 +1,4 @@
-#include "lune/game_framework/systems/move_system.hxx"
+#include "lune/game_framework/systems/fpv_camera_movement_system.hxx"
 
 #include "lune/game_framework/components/input.hxx"
 #include "lune/game_framework/components/move.hxx"
@@ -9,7 +9,7 @@
 
 #include <SDL3/SDL.h>
 
-void lune::MoveSystem::update(Scene* scene, double deltaTime)
+void lune::FirstPersonCameraMovementSystem::update(Scene* scene, double deltaTime)
 {
 	auto view = scene->getRegistry().view<MoveComponent, RotateComponent, InputComponent, TransformComponent>();
 
