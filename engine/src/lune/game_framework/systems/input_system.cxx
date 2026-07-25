@@ -23,20 +23,20 @@ lune::InputSystem::InputSystem()
 
 	// temp; need propert input config map
 	auto& inputConfig = getInputActionMapConfig();
-	inputConfig.emplace("move_front", std::make_unique<InputActionConditionKey>(SDLK_W, true));
-	inputConfig.emplace("move_back", std::make_unique<InputActionConditionKey>(SDLK_S, true));
-	inputConfig.emplace("move_left", std::make_unique<InputActionConditionKey>(SDLK_A, true));
-	inputConfig.emplace("move_right", std::make_unique<InputActionConditionKey>(SDLK_D, true));
-	inputConfig.emplace("move_up", std::make_unique<InputActionConditionKey>(SDLK_SPACE, true));
-	inputConfig.emplace("move_down", std::make_unique<InputActionConditionKey>(SDLK_LCTRL, true));
-	inputConfig.emplace("roll_left", std::make_unique<InputActionConditionKey>(SDLK_Q, true));
-	inputConfig.emplace("roll_right", std::make_unique<InputActionConditionKey>(SDLK_E, true));
-	inputConfig.emplace("yaw_left", std::make_unique<InputActionConditionKey>(SDLK_LEFT, true));
-	inputConfig.emplace("yaw_right", std::make_unique<InputActionConditionKey>(SDLK_RIGHT, true));
-	inputConfig.emplace("pitch_up", std::make_unique<InputActionConditionKey>(SDLK_UP, true));
-	inputConfig.emplace("pitch_down", std::make_unique<InputActionConditionKey>(SDLK_DOWN, true));
+	inputConfig.emplace("move_front", InputAction::makeKeyAction(SDLK_W));
+	inputConfig.emplace("move_back", InputAction::makeKeyAction(SDLK_S));
+	inputConfig.emplace("move_left", InputAction::makeKeyAction(SDLK_A));
+	inputConfig.emplace("move_right", InputAction::makeKeyAction(SDLK_D));
+	inputConfig.emplace("move_up", InputAction::makeKeyAction(SDLK_SPACE));
+	inputConfig.emplace("move_down", InputAction::makeKeyAction(SDLK_LCTRL));
+	inputConfig.emplace("roll_left", InputAction::makeKeyAction(SDLK_Q));
+	inputConfig.emplace("roll_right", InputAction::makeKeyAction(SDLK_E));
+	inputConfig.emplace("yaw_left", InputAction::makeKeyAction(SDLK_LEFT));
+	inputConfig.emplace("yaw_right", InputAction::makeKeyAction(SDLK_RIGHT));
+	inputConfig.emplace("pitch_up", InputAction::makeKeyAction(SDLK_UP));
+	inputConfig.emplace("pitch_down", InputAction::makeKeyAction(SDLK_DOWN));
 
-	inputConfig.emplace("mouse_left_button", std::make_unique<InputActionConditionMouse>(SDL_BUTTON_LEFT, true));
+	inputConfig.emplace("mouse_left_button", InputAction::makeMouseAction(SDL_BUTTON_LEFT));
 }
 
 lune::InputSystem::~InputSystem()
@@ -55,15 +55,37 @@ void lune::InputSystem::update(Scene* scene, double deltaTime)
 
 	for (auto [entity, input] : view.each())
 	{
-		for (auto& action : input.actions)
+		for (auto& action : input.mActions)
 		{
-			auto findRes = inputConfig.find(action.mName);
-			if (findRes != inputConfig.end())
+			auto findInputRes = inputConfig.find(action.mName);
+			if (findInputRes != inputConfig.end())
 			{
+				const auto& inputConfigAction = findInputRes->second;
 
-
-				bool wasActive = action.active;
-				action.active = findRes->second->shouldActivate(this);
+				switch (inputConfigAction.mType)
+				{
+				case InputAction::Type::Key:
+				{
+					const auto findKeyRes = mKeys.find(inputConfigAction.mKey);
+					if (findKeyRes != mKeys.end())
+					{
+						action.mKeyEvent = findKeyRes->second.mEvent;
+						action.mType = InputComponent::InputAction::Type::Key;
+					}
+					break;
+				}
+				case InputAction::Type::Mouse:
+				{
+					const auto findMouseRes = mMouseButtons.find(inputConfigAction.mKey);
+					if (findMouseRes != mMouseButtons.end())
+					{
+						action.mMouseEvent.mMouseButton = findMouseRes->second.mEvent;
+						action.mMouseEvent.mMouseMotion = mMouseMotionState.mEvent;
+						action.mType = InputComponent::InputAction::Type::Mouse;
+					}
+					break;
+				}
+				}
 			}
 		}
 	}
@@ -108,7 +130,7 @@ void lune::InputSystem::onKeyEvent(const SDL_Event& event)
 	if (event.key.windowID != mWindowId)
 		return;
 	mKeys.insert_or_assign(event.key.key, KeyState(event.key));
- }
+}
 
 void lune::InputSystem::onMouseButtonEvent(const SDL_Event& event)
 {

@@ -12,14 +12,44 @@
 
 namespace lune
 {
-	using UniqueInputActionCondition = std::unique_ptr<struct InputActionConditionBase>;
-	struct InputActionConditionBase
+	struct InputAction
 	{
-		virtual ~InputActionConditionBase() = default;
-		virtual bool shouldActivate(class InputSystem* input) const = 0;
+		union
+		{
+			SDL_Keycode mKey;
+			uint8 mMouseButton;
+		};
+
+		enum Type : uint8
+		{
+			Key,
+			Mouse
+		} mType{};
+
+		static InputAction makeKeyAction(SDL_Keycode key)
+		{
+			// clang-format off
+			return InputAction
+			{
+				.mKey = key,
+				.mType = Type::Key
+			};
+			// clang-format on
+		}
+
+		static InputAction makeMouseAction(uint8 mouseButton)
+		{
+			// clang-format off
+			return InputAction
+			{
+				.mMouseButton = mouseButton,
+				.mType = Type::Mouse
+			};
+			// clang-format on
+		}
 	};
 
-	extern "C++" std::unordered_map<std::string, UniqueInputActionCondition>& getInputActionMapConfig();
+	extern "C++" std::unordered_map<std::string, InputAction>& getInputActionMapConfig();
 
 	class InputSystem : public SystemBase
 	{
@@ -27,48 +57,34 @@ namespace lune
 		struct KeyState
 		{
 			KeyState() = default;
-			KeyState(const SDL_KeyboardEvent& event)
-				: timestamp{event.timestamp}
-				, down{event.down}
-				, repeat{event.repeat}
+			KeyState(SDL_KeyboardEvent event)
+				: mEvent{event}
 			{
 			}
 
-			uint64 timestamp;
-			bool down;
-			bool repeat;
+			SDL_KeyboardEvent mEvent{};
 		};
 
 		struct MouseButtonState
 		{
 			MouseButtonState() = default;
-			MouseButtonState(const SDL_MouseButtonEvent& event)
-				: timestamp{event.timestamp}
-				, clicks{event.clicks}
-				, down{event.down}
-				, x{event.x}
-				, y{event.y}
+			MouseButtonState(SDL_MouseButtonEvent event)
+				: mEvent{event}
 			{
 			}
 
-			uint64 timestamp;
-			uint8 clicks;
-			bool down;
-			float x, y;
+			SDL_MouseButtonEvent mEvent{};
 		};
 
 		struct MouseMotionState
 		{
 			MouseMotionState() = default;
-			MouseMotionState(const SDL_MouseMotionEvent& event)
-				: x{event.x}
-				, y{event.y}
-				, xrel{event.xrel}
-				, yrel{event.yrel}
+			MouseMotionState(SDL_MouseMotionEvent event)
+				: mEvent{event}
 			{
 			}
 
-			float x, y, xrel, yrel;
+			SDL_MouseMotionEvent mEvent{};
 		};
 
 		InputSystem();
@@ -104,43 +120,5 @@ namespace lune
 		MouseMotionState mMouseMotionState{};
 
 		uint32 mWindowId{};
-	};
-
-	struct InputActionConditionKey : public InputActionConditionBase
-	{
-		InputActionConditionKey() = default;
-		InputActionConditionKey(SDL_Keycode inKey, bool inDown)
-			: key{inKey}
-			, down{inDown}
-		{
-		}
-
-		virtual bool shouldActivate(InputSystem* input) const override
-		{
-			const auto keyState = input->getKeyState(key);
-			return keyState.down && down;
-		}
-
-		SDL_Keycode key{};
-		bool down{};
-	};
-
-	struct InputActionConditionMouse : public InputActionConditionBase
-	{
-		InputActionConditionMouse() = default;
-		InputActionConditionMouse(uint8 inButton, bool inDown)
-			: button{inButton}
-			, down{inDown}
-		{
-		}
-
-		virtual bool shouldActivate(InputSystem* input) const override
-		{
-			const auto mouseState = input->getMouseButtonState(button);
-			return mouseState.down == down;
-		}
-
-		uint8 button{};
-		bool down{};
 	};
 } // namespace lune

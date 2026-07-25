@@ -10,10 +10,28 @@ namespace lune
 	public:
 		struct InputAction
 		{
-			std::string name{};
-			bool active{};
+			enum Type : uint8
+			{
+				Unspecified,
+				Key,
+				Mouse
+			};
+
+			struct MouseEvent
+			{
+				SDL_MouseButtonEvent mMouseButton;
+				SDL_MouseMotionEvent mMouseMotion;
+			};
+
+			std::string mName{};
+			union
+			{
+				SDL_KeyboardEvent mKeyEvent;
+				MouseEvent mMouseEvent;
+			};
+			Type mType{};
 		};
 
-		std::vector<InputAction> actions{};
+		std::vector<InputAction> mActions{};
 	};
 } // namespace lune

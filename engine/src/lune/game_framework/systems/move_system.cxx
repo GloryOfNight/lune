@@ -11,89 +11,72 @@
 
 void lune::MoveSystem::update(Scene* scene, double deltaTime)
 {
-	auto inputSystem = scene->findSystem<InputSystem>();
-	if (!inputSystem)
-		return;
+	auto view = scene->getRegistry().view<MoveComponent, RotateComponent, InputComponent, TransformComponent>();
 
-	const auto& eIds = scene->getComponentEntities<MoveComponent>();
-	for (auto eId : eIds)
+	for (auto [entity, moveComp, rotComp, inputComp, transformComp] : view.each())
 	{
-		auto entity = scene->findEntity(eId);
-		if (!entity)
-			continue;
-
-		auto moveComp = entity->findComponent<MoveComponent>();
-		auto rotComp = entity->findComponent<RotateComponent>();
-		auto inputComp = entity->findComponent<InputComponent>();
-		auto transformComp = entity->findComponent<TransformComponent>();
-		if (moveComp && inputComp && transformComp)
+		const double speed = moveComp.speed * deltaTime;
+		for (auto& action : inputComp.mActions)
 		{
-			const double speed = moveComp->speed * deltaTime;
-			for (auto& [action, active] : inputComp->actions)
+			if (action.mName == "mouse_left_button" && action.mMouseEvent.mMouseButton.down)
 			{
-				if (active && action == "mouse_left_button")
+				const auto& mouseState = action.mMouseEvent.mMouseMotion;
+
+				SDL_Window* window = SDL_GetWindowFromID(action.mMouseEvent.mMouseButton.windowID);
+
+				int w, h;
+				SDL_GetWindowSize(window, &w, &h);
+
+				const float halfW = static_cast<float>(w) * 0.5f;
+				const float halfH = static_cast<float>(h) * 0.5f;
+
+				if (mouseState.x && mouseState.x != halfW)
 				{
-					auto mouseState = inputSystem->getMouseMotionState();
-					auto windowId = inputSystem->getWindowId();
-					auto window = SDL_GetWindowFromID(windowId);
-
-					int w, h;
-					SDL_GetWindowSize(window, &w, &h);
-
-					const float halfW = static_cast<float>(w) * 0.5f;
-					const float halfH = static_cast<float>(h) * 0.5f;
-
-					if (mouseState.x && mouseState.x != halfW)
-					{
-						const auto coefDist = lnm::clamp(halfW / mouseState.x - 1, -0.1f, 0.1f);
-						transformComp->rotate(-lnm::radians(rotComp->speed * coefDist), upAxis);
-					}
-					if (mouseState.y && mouseState.y != halfH)
-					{
-						const auto coefDist = lnm::clamp(halfH / mouseState.y - 1, -0.1f, 0.1f);
-						transformComp->rotate(-lnm::radians(rotComp->speed * coefDist), transformComp->mOrientation * rightAxis);
-					}
-
-					inputSystem->setShowCursor(false);
-					inputSystem->warpMouse(halfW, halfH);
+					const auto coefDist = lnm::clamp(halfW / mouseState.x - 1, -0.1f, 0.1f);
+					transformComp.rotate(-lnm::radians(rotComp.speed * coefDist), upAxis);
 				}
-				else if (!active && action == "mouse_left_button")
+				if (mouseState.y && mouseState.y != halfH)
 				{
-					inputSystem->setShowCursor(true);
+					const auto coefDist = lnm::clamp(halfH / mouseState.y - 1, -0.1f, 0.1f);
+					transformComp.rotate(-lnm::radians(rotComp.speed * coefDist), transformComp.mOrientation * rightAxis);
 				}
 
-				if (!active)
-					continue;
-
-				if (action == "move_front")
-					transformComp->move(forwardAxis * lnm::vec3(speed));
-				else if (action == "move_back")
-					transformComp->move(-(forwardAxis * lnm::vec3(speed)));
-				if (action == "move_left")
-					transformComp->move(-(rightAxis * lnm::vec3(speed)));
-				else if (action == "move_right")
-					transformComp->move(rightAxis * lnm::vec3(speed));
-				if (action == "move_up")
-					transformComp->translate(upAxis * lnm::vec3(speed));
-				else if (action == "move_down")
-					transformComp->translate(-(upAxis * lnm::vec3(speed)));
-
-				if (rotComp)
-				{
-					if (action == "yaw_left")
-						transformComp->rotate(-lnm::radians(rotComp->speed * deltaTime), transformComp->mOrientation * upAxis);
-					else if (action == "yaw_right")
-						transformComp->rotate(lnm::radians(rotComp->speed * deltaTime), transformComp->mOrientation * upAxis);
-					if (action == "pitch_up")
-						transformComp->rotate(-lnm::radians(rotComp->speed * deltaTime), transformComp->mOrientation * rightAxis);
-					else if (action == "pitch_down")
-						transformComp->rotate(lnm::radians(rotComp->speed * deltaTime), transformComp->mOrientation * rightAxis);
-					if (action == "roll_left")
-						transformComp->rotate(lnm::radians(rotComp->speed * deltaTime), transformComp->mOrientation * forwardAxis);
-					else if (action == "roll_right")
-						transformComp->rotate(-lnm::radians(rotComp->speed * deltaTime), transformComp->mOrientation * forwardAxis);
-				}
+				SDL_HideCursor();
+				SDL_WarpMouseInWindow(window, halfW, halfH);
 			}
+			else if (action.mName == "mouse_left_button" && !action.mMouseEvent.mMouseButton.down)
+			{
+				SDL_ShowCursor();
+			}
+
+			if (!action.mKeyEvent.down)
+				continue;
+
+			if (action.mName == "move_front")
+				transformComp.move(forwardAxis * lnm::vec3(speed));
+			else if (action.mName == "move_back")
+				transformComp.move(-(forwardAxis * lnm::vec3(speed)));
+			if (action.mName == "move_left")
+				transformComp.move(-(rightAxis * lnm::vec3(speed)));
+			else if (action.mName == "move_right")
+				transformComp.move(rightAxis * lnm::vec3(speed));
+			if (action.mName == "move_up")
+				transformComp.translate(upAxis * lnm::vec3(speed));
+			else if (action.mName == "move_down")
+				transformComp.translate(-(upAxis * lnm::vec3(speed)));
+
+			if (action.mName == "yaw_left")
+				transformComp.rotate(-lnm::radians(rotComp.speed * deltaTime), transformComp.mOrientation * upAxis);
+			else if (action.mName == "yaw_right")
+				transformComp.rotate(lnm::radians(rotComp.speed * deltaTime), transformComp.mOrientation * upAxis);
+			if (action.mName == "pitch_up")
+				transformComp.rotate(-lnm::radians(rotComp.speed * deltaTime), transformComp.mOrientation * rightAxis);
+			else if (action.mName == "pitch_down")
+				transformComp.rotate(lnm::radians(rotComp.speed * deltaTime), transformComp.mOrientation * rightAxis);
+			if (action.mName == "roll_left")
+				transformComp.rotate(lnm::radians(rotComp.speed * deltaTime), transformComp.mOrientation * forwardAxis);
+			else if (action.mName == "roll_right")
+				transformComp.rotate(-lnm::radians(rotComp.speed * deltaTime), transformComp.mOrientation * forwardAxis);
 		}
 	}
 }
