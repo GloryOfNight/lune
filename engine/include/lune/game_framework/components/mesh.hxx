@@ -2,8 +2,6 @@
 
 #include "lune/vulkan/vulkan_core.hxx"
 
-#include "component.hxx"
-
 #include <string>
 #include <vector>
 
@@ -15,7 +13,7 @@ namespace lune
 		std::string materialName{};
 		vk::PrimitiveTopology topology{};
 	};
-	struct MeshComponent : public ComponentBase
+	struct MeshComponent
 	{
 		std::vector<Primitive> primitives{};
 	};

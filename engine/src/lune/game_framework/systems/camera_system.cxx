@@ -11,28 +11,19 @@ void lune::CameraSystem::update(Scene* scene, double deltaTime)
 {
 	mViewsProjs.clear();
 
-	const auto& eIds = scene->getComponentEntities<PerspectiveCameraComponent>();
-	for (auto eId : eIds)
+	auto view = scene->getRegistry().view<PerspectiveCameraComponent, TransformComponent>();
+
+	auto vkSubsystem = Engine::get()->findSubsystem<VulkanSubsystem>();
+	const auto& viewIds = Engine::get()->getViewIds();
+
+	for (auto [entity, perspeciveCamera, transform] : view.each())
 	{
-		auto entity = scene->findEntity(eId);
-		if (!entity)
-			continue;
-
-		auto persCam = entity->findComponent<PerspectiveCameraComponent>();
-		if (!persCam)
-			continue;
-
-		lnm::vec3 position = persCam->mPosition;
+		lnm::vec3 position = perspeciveCamera.mPosition;
 		lnm::quat rotation = glm::quat(1.f, 0.f, 0.f, 0.f);
-		auto transformComp = entity->findComponent<TransformComponent>();
-		if (transformComp)
-		{
-			position += transformComp->mPosition;
-			rotation = transformComp->mOrientation;
-		}
 
-		auto vkSubsystem = Engine::get()->findSubsystem<VulkanSubsystem>();
-		const auto& viewIds = Engine::get()->getViewIds();
+		position += transform.mPosition;
+		rotation = transform.mOrientation;
+
 		for (uint32 viewId : viewIds)
 		{
 			auto [it, result] = mViewsProjs.try_emplace(viewId, ViewProj());
@@ -42,7 +33,7 @@ void lune::CameraSystem::update(Scene* scene, double deltaTime)
 			float viewAspectRatio = static_cast<float>(currentExtent.width) / static_cast<float>(currentExtent.height);
 
 			float fov, aspectRatio, nearPlane, farPlane;
-			persCam->getPerspective(fov, aspectRatio, nearPlane, farPlane);
+			perspeciveCamera.getPerspective(fov, aspectRatio, nearPlane, farPlane);
 
 			const lnm::vec3 forward = rotation * forwardAxis;
 			const lnm::vec3 up = rotation * -upAxis;
@@ -57,7 +48,6 @@ void lune::CameraSystem::update(Scene* scene, double deltaTime)
 
 void lune::CameraSystem::prepareRender(Scene* scene)
 {
-	const auto& entities = scene->getEntities();
 	auto vkSubsystem = Engine::get()->findSubsystem<VulkanSubsystem>();
 	const auto& frameInfo = vkSubsystem->getFrameInfo();
 	uint32 viewId = frameInfo.viewId;

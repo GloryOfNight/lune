@@ -2,11 +2,9 @@
 
 #include "lune/core/math.hxx"
 
-#include "component.hxx"
-
 namespace lune
 {
-	struct MoveComponent : public ComponentBase
+	struct MoveComponent
 	{
 		float speed{15.f};
 	};

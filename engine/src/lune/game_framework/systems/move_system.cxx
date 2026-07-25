@@ -4,7 +4,6 @@
 #include "lune/game_framework/components/move.hxx"
 #include "lune/game_framework/components/rotate.hxx"
 #include "lune/game_framework/components/transform.hxx"
-#include "lune/game_framework/entities/entity.hxx"
 #include "lune/game_framework/scene.hxx"
 #include "lune/game_framework/systems/input_system.hxx"
 

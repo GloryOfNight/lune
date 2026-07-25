@@ -3,11 +3,9 @@
 #include "lune/core/math.hxx"
 #include "lune/lune.hxx"
 
-#include "component.hxx"
-
 namespace lune
 {
-	struct PerspectiveCameraComponent : public ComponentBase
+	struct PerspectiveCameraComponent
 	{
 		void getPerspective(float& fov, float& aspectRatio, float& near, float& far) const
 		{
@@ -25,7 +23,7 @@ namespace lune
 		float mFar{10000.f};
 	};
 
-	struct IsometricCameraComponent : public ComponentBase
+	struct IsometricCameraComponent
 	{
 		void getOrtho(float& left, float& right, float& bottom, float& top, float& near, float& far) const
 		{

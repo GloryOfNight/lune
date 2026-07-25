@@ -1,12 +1,10 @@
 #pragma once
 
-#include "component.hxx"
-
 #include <string>
 
 namespace lune
 {
-	struct SkyboxComponent : public ComponentBase
+	struct SkyboxComponent
 	{
 		std::string imageName{};
 	};

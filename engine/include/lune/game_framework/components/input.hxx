@@ -1,13 +1,11 @@
 #pragma once
 
-#include "component.hxx"
-
 #include <string>
 #include <vector>
 
 namespace lune
 {
-	class InputComponent : public ComponentBase
+	class InputComponent
 	{
 	public:
 		struct InputAction

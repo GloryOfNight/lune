@@ -2,11 +2,9 @@
 
 #include "lune/core/math.hxx"
 
-#include "component.hxx"
-
 namespace lune
 {
-	struct TransformComponent : public ComponentBase
+	struct TransformComponent
 	{
 		void translate(const lnm::vec3& translation) { mPosition += translation; }
 		void move(const lnm::vec3& translation) { mPosition += mOrientation * translation; }

@@ -51,22 +51,17 @@ void lune::InputSystem::update(Scene* scene, double deltaTime)
 {
 	const auto& inputConfig = getInputActionMapConfig();
 
-	const auto& eIds = scene->getComponentEntities<InputComponent>();
-	for (auto eId : eIds)
+	auto view = scene->getRegistry().view<InputComponent>();
+
+	for (auto [entity, input] : view.each())
 	{
-		auto entity = scene->findEntity(eId);
-		if (!entity) [[unlikely]]
-			continue;
-
-		auto inputComp = entity->findComponent<InputComponent>();
-		if (!inputComp) [[unlikely]]
-			continue;
-
-		for (auto& action : inputComp->actions)
+		for (auto& action : input.actions)
 		{
-			auto findRes = inputConfig.find(action.name);
+			auto findRes = inputConfig.find(action.mName);
 			if (findRes != inputConfig.end())
 			{
+
+
 				bool wasActive = action.active;
 				action.active = findRes->second->shouldActivate(this);
 			}
@@ -113,7 +108,7 @@ void lune::InputSystem::onKeyEvent(const SDL_Event& event)
 	if (event.key.windowID != mWindowId)
 		return;
 	mKeys.insert_or_assign(event.key.key, KeyState(event.key));
-}
+ }
 
 void lune::InputSystem::onMouseButtonEvent(const SDL_Event& event)
 {

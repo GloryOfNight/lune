@@ -2,13 +2,11 @@
 
 #include "lune/core/math.hxx"
 
-#include "component.hxx"
-
 #include <string>
 
 namespace lune
 {
-	struct SpriteComponent : public ComponentBase
+	struct SpriteComponent
 	{
 		std::string imageName{};
 		lnm::vec3 position{};

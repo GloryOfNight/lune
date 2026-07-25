@@ -2,11 +2,9 @@
 
 #include "lune/core/math.hxx"
 
-#include "component.hxx"
-
 namespace lune
 {
-	struct RotateComponent : public ComponentBase
+	struct RotateComponent
 	{
 		float speed{45.f};
 

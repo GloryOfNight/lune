@@ -2,13 +2,11 @@
 
 #include "lune/lune.hxx"
 
-#include "component.hxx"
-
 #include <set>
 
 namespace lune
 {
-	struct ParentChildComponent : public ComponentBase
+	struct ParentChildComponent
 	{
 		uint64 mParentId{};
 		std::set<uint64> mChildren{};
