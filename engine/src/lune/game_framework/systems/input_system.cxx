@@ -4,9 +4,9 @@
 #include "lune/game_framework/components/input.hxx"
 #include "lune/game_framework/scene.hxx"
 
-std::unordered_map<std::string, lune::UniqueInputActionCondition>& lune::getInputActionMapConfig()
+std::unordered_map<std::string, lune::InputAction>& lune::getInputActionMapConfig()
 {
-	static std::unordered_map<std::string, UniqueInputActionCondition> config{};
+	static std::unordered_map<std::string, InputAction> config{};
 	return config;
 }
 

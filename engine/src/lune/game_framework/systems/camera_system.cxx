@@ -3,7 +3,6 @@
 #include "lune/core/engine.hxx"
 #include "lune/game_framework/components/camera.hxx"
 #include "lune/game_framework/components/transform.hxx"
-#include "lune/game_framework/entities/entity.hxx"
 #include "lune/game_framework/scene.hxx"
 #include "lune/vulkan/vulkan_subsystem.hxx"
 

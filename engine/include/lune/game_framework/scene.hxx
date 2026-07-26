@@ -1,7 +1,6 @@
 #pragma once
 
 #include "lune/core/gltf.hxx"
-#include "lune/game_framework/entities/entity.hxx"
 #include "lune/game_framework/systems/system.hxx"
 #include "lune/vulkan/vulkan_core.hxx"
 
@@ -28,31 +27,31 @@ namespace lune
 		}
 
 		template <typename Component, typename... Args>
-		Component& Add(Args&&... args)
+		Component& add(Args&&... args)
 		{
 			return mRegistry->emplace<Component>(mEntity, std::forward<Args>(args)...);
 		}
 
 		template <typename Component>
-		Component& Get()
+		Component& get()
 		{
 			return mRegistry->get<Component>(mEntity);
 		}
 
 		template <typename Component>
-		const Component& Get() const
+		const Component& get() const
 		{
 			return mRegistry->get<Component>(mEntity);
 		}
 
 		template <typename Component>
-		bool Has() const
+		bool has() const
 		{
 			return mRegistry->all_of<Component>(mEntity);
 		}
 
 		template <typename Component>
-		void Remove()
+		void remove()
 		{
 			mRegistry->remove<Component>(mEntity);
 		}

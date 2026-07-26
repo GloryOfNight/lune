@@ -8,7 +8,7 @@ namespace lune
 {
 	struct ParentChildComponent
 	{
-		uint64 mParentId{};
-		std::set<uint64> mChildren{};
+		EntityId mParentId{};
+		std::set<EntityId> mChildren{};
 	};
 } // namespace lune

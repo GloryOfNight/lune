@@ -1,7 +1,5 @@
 #pragma once
 
-#include "lune/vulkan/vulkan_core.hxx"
-
 #include <string>
 #include <vector>
 
@@ -9,9 +7,20 @@ namespace lune
 {
 	struct Primitive
 	{
+		enum Topology : uint8
+		{
+			Points,
+			Line,
+			LineLoop,
+			LineStrip,
+			Triangles,
+			TriangleStrip,
+			TriangleFan
+		};
+
 		std::string primitiveName{};
 		std::string materialName{};
-		vk::PrimitiveTopology topology{};
+		Topology topology{};
 	};
 	struct MeshComponent
 	{

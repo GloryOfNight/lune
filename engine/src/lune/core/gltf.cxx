@@ -8,7 +8,6 @@
 #include "lune/game_framework/components/mesh.hxx"
 #include "lune/game_framework/components/parent_child.hxx"
 #include "lune/game_framework/components/transform.hxx"
-#include "lune/game_framework/entities/entity.hxx"
 #include "lune/game_framework/scene.hxx"
 #include "lune/vulkan/buffer.hxx"
 #include "lune/vulkan/material.hxx"
@@ -49,11 +48,11 @@ bool imageLoad(tinygltf::Image*, const int, std::string*, std::string*, int, int
 
 namespace lune
 {
-	vk::PrimitiveTopology makeTopology(int32 mode);
+	lune::Primitive::Topology makeTopology(int32 mode);
 	vk::Filter makeFilter(int32 tinyFilter);
 
 	std::vector<uint64> modelToScene(std::filesystem::path sceneRoot, const tinygltf::Model& tinyModel, std::string_view alias, int32 tinySceneIndex, Scene* luneScene);
-	uint64 processNode(const tinygltf::Model& tinyModel, std::string_view alias, uint32 nodeIndex, Scene* luneScene, EntityBase* parentEntity);
+	EntityId processNode(const tinygltf::Model& tinyModel, std::string_view alias, uint32 nodeIndex, Scene* luneScene, EntityId parentEntityId);
 	void loadMeshes(const tinygltf::Model& tinyModel, std::string_view alias);
 	void decomposeTRS(const lnm::mat4& matrix, lnm::vec3& translation, lnm::quat& rotation, lnm::vec3& scale);
 } // namespace lune
@@ -107,7 +106,7 @@ std::vector<uint64> lune::modelToScene(std::filesystem::path sceneRoot, const ti
 	const size_t tinySceneNodeSize = tinyScene.nodes.size();
 	for (size_t i = 0; i < tinySceneNodeSize; ++i)
 	{
-		uint64 entity = processNode(tinyModel, alias, tinyScene.nodes[i], scene, nullptr);
+		EntityId entity = processNode(tinyModel, alias, tinyScene.nodes[i], scene, EntityId());
 		rootEntities.emplace_back(entity);
 	}
 
@@ -137,43 +136,43 @@ std::vector<uint64> lune::modelToScene(std::filesystem::path sceneRoot, const ti
 	return rootEntities;
 }
 
-uint64 lune::processNode(const tinygltf::Model& tinyModel, std::string_view alias, uint32 nodeIndex, Scene* scene, EntityBase* parentEntity)
+lune::EntityId lune::processNode(const tinygltf::Model& tinyModel, std::string_view alias, uint32 nodeIndex, Scene* scene, lune::EntityId parentEntityId)
 {
 	const auto& node = tinyModel.nodes[nodeIndex];
 
-	auto newEntity = scene->addEntity<lune::EntityBase>();
-	auto parentChildComp = newEntity->addComponent<ParentChildComponent>();
+	auto newEntity = scene->createEntity();
 
-	auto transformComp = newEntity->addComponent<TransformComponent>();
+	auto& parentChildComp = newEntity.add<ParentChildComponent>();
+	auto& transformComp = newEntity.add<TransformComponent>();
+
 	if (node.rotation.size())
-		transformComp->mOrientation = *reinterpret_cast<const lnm::dquat*>(node.rotation.data());
+		transformComp.mOrientation = *reinterpret_cast<const lnm::dquat*>(node.rotation.data());
 	if (node.scale.size())
-		transformComp->mScale = *reinterpret_cast<const lnm::dvec3*>(node.scale.data());
+		transformComp.mScale = *reinterpret_cast<const lnm::dvec3*>(node.scale.data());
 	if (node.translation.size())
-		transformComp->mPosition = *reinterpret_cast<const lnm::dvec3*>(node.translation.data());
+		transformComp.mPosition = *reinterpret_cast<const lnm::dvec3*>(node.translation.data());
 	if (node.matrix.size())
-		decomposeTRS(*reinterpret_cast<const lnm::dmat4x4*>(node.matrix.data()), transformComp->mPosition, transformComp->mOrientation, transformComp->mScale);
+		decomposeTRS(*reinterpret_cast<const lnm::dmat4x4*>(node.matrix.data()), transformComp.mPosition, transformComp.mOrientation, transformComp.mScale);
 
-	if (parentEntity)
-		parentChildComp->mParentId = parentEntity->getId();
+	parentChildComp.mParentId = parentEntityId;
 
 	for (size_t i = 0; i < node.children.size(); ++i)
 	{
-		const uint64 childEntityId = processNode(tinyModel, alias, node.children[i], scene, newEntity);
-		parentChildComp->mChildren.emplace(childEntityId);
+		const EntityId childEntityId = processNode(tinyModel, alias, node.children[i], scene, newEntity.id());
+		parentChildComp.mChildren.emplace(childEntityId);
 	}
 
 	if (node.mesh != -1 && tinyModel.meshes[node.mesh].primitives.size())
 	{
 		const auto& nodeMesh = tinyModel.meshes[node.mesh];
-		auto meshComp = newEntity->addComponent<MeshComponent>();
+		auto& meshComp = newEntity.add<MeshComponent>();
 		for (size_t i = 0; i < nodeMesh.primitives.size(); ++i)
 		{
 			const auto& primitive = nodeMesh.primitives[i];
 			const std::string primitiveName = std::format("{}::mesh::{}::primitive::{}", alias, node.mesh, i);
 			;
 
-			auto& meshCompPrimitive = meshComp->primitives.emplace_back();
+			auto& meshCompPrimitive = meshComp.primitives.emplace_back();
 			meshCompPrimitive.primitiveName = primitiveName;
 			if (primitive.material != -1)
 				meshCompPrimitive.materialName = std::format("{}::material::{}", alias, primitive.material);
@@ -181,29 +180,29 @@ uint64 lune::processNode(const tinygltf::Model& tinyModel, std::string_view alia
 		}
 	}
 
-	return newEntity->getId();
+	return newEntity.id();
 }
 
-vk::PrimitiveTopology lune::makeTopology(int32 mode)
+lune::Primitive::Topology lune::makeTopology(int32 mode)
 {
 	switch (mode)
 	{
 	case TINYGLTF_MODE_POINTS:
-		return vk::PrimitiveTopology::ePointList;
+		return Primitive::Points;
 	case TINYGLTF_MODE_LINE:
-		return vk::PrimitiveTopology::eLineList;
+		return Primitive::Line;
 	case TINYGLTF_MODE_LINE_LOOP:
-		return vk::PrimitiveTopology::eLineList;
+		return Primitive::LineLoop;
 	case TINYGLTF_MODE_LINE_STRIP:
-		return vk::PrimitiveTopology::eLineStrip;
+		return Primitive::LineStrip;
 	case TINYGLTF_MODE_TRIANGLES:
-		return vk::PrimitiveTopology::eTriangleList;
+		return Primitive::Triangles;
 	case TINYGLTF_MODE_TRIANGLE_STRIP:
-		return vk::PrimitiveTopology::eTriangleStrip;
+		return Primitive::TriangleStrip;
 	case TINYGLTF_MODE_TRIANGLE_FAN:
-		return vk::PrimitiveTopology::eTriangleFan;
+		return Primitive::TriangleFan;
 	}
-	return vk::PrimitiveTopology::eTriangleList;
+	return Primitive::Triangles;
 }
 
 vk::Filter lune::makeFilter(int32 tinyFilter)
