@@ -1,20 +1,21 @@
+set(TINYGLTF_BUILD_LOADER_EXAMPLE OFF CACHE BOOL "" FORCE)
+set(TINYGLTF_BUILD_GL_EXAMPLES OFF CACHE BOOL "" FORCE)
+set(TINYGLTF_BUILD_VALIDATOR_EXAMPLE OFF CACHE BOOL "" FORCE)
+set(TINYGLTF_BUILD_BUILDER_EXAMPLE OFF CACHE BOOL "" FORCE)
+set(TINYGLTF_BUILD_TESTS OFF CACHE BOOL "" FORCE)
+set(TINYGLTF_HEADER_ONLY OFF CACHE BOOL "" FORCE)
+set(TINYGLTF_INSTALL OFF CACHE BOOL "" FORCE)
 
-project(spirv-reflect)
+set(TINYGLTF_TAG "v2.9.7")
+message(STATUS "TinyGLTF tag: ${TINYGLTF_TAG}")
 
-set(TINYGLTF_DIR "2.9.5")
+FetchContent_Declare(
+    tinygltf
+    GIT_REPOSITORY https://github.com/syoyo/tinygltf.git
+    GIT_TAG ${TINYGLTF_TAG}
+    GIT_SHALLOW TRUE
+)
 
-add_library(tinygltf-static STATIC "${CMAKE_CURRENT_LIST_DIR}/${TINYGLTF_DIR}/src/tiny_gltf.cc")
+FetchContent_MakeAvailable(tinygltf)
 
-set_target_properties(tinygltf-static PROPERTIES    C_STANDARD 17
-                                                    CXX_STANDARD 20
-                                                    CXX_STANDARD_REQUIRED ON
-                                                    EXPORT_COMPILE_COMMANDS ON
-                                                    BUILD_TYPE RelWithDebInfo
-                                                    POSITION_INDEPENDENT_CODE ON)
-
-target_include_directories(tinygltf-static PUBLIC "${CMAKE_CURRENT_LIST_DIR}/${TINYGLTF_DIR}/include")
-target_include_directories(tinygltf-static PRIVATE "${CMAKE_CURRENT_LIST_DIR}/${TINYGLTF_DIR}/src" "${CMAKE_CURRENT_LIST_DIR}/${TINYGLTF_DIR}/include/tinygltf")
-
-target_compile_definitions(tinygltf-static PUBLIC TINYGLTF_NO_STB_IMAGE TINYGLTF_NO_STB_IMAGE_WRITE)
-
-add_library(TinyGltf::TinyGltf-static ALIAS tinygltf-static)
+add_library(TinyGltf::TinyGltf ALIAS tinygltf)
