@@ -4,8 +4,6 @@
 #include "lune/game_framework/systems/system.hxx"
 #include "lune/vulkan/vulkan_core.hxx"
 
-#include "system_graph.hxx"
-
 #include <entt/entity/registry.hpp>
 #include <map>
 #include <memory>

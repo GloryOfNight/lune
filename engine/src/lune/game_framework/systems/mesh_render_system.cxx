@@ -5,7 +5,6 @@
 #include "lune/game_framework/components/mesh.hxx"
 #include "lune/game_framework/components/parent_child.hxx"
 #include "lune/game_framework/components/transform.hxx"
-#include "lune/game_framework/entities/entity.hxx"
 #include "lune/game_framework/systems/camera_system.hxx"
 #include "lune/vulkan/buffer.hxx"
 #include "lune/vulkan/descriptor_sets.hxx"
